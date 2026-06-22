@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Transaction Intelligence — AI CSV Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --panel: rgba(255, 255, 255, 0.03);
+    --panel-2: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #f4f4f5;
+    --muted: #8a8a8a;
+    --muted-2: #6e6e6e;
+    --green: #3ddc97;
+    --amber: #ffb547;
+    --red: #ff5c5c;
+    --blue: #2ba7ff;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --accent: #2ba7ff;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  /* Ledger signature: all figures, ids and dates render as monospaced
+     tabular numerals so columns align and amounts are unambiguous. */
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    background: var(--bg);
+  }
+  ::selection { background: rgba(202, 69, 255, 0.35); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- header ---------- */
+  header.site {
+    padding: 30px 0 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+    background: var(--accent);
+    display: grid; place-items: center;
+    box-shadow: 0 8px 30px rgba(43, 167, 255, 0.22);
+  }
+  .logo svg { width: 22px; height: 22px; }
+  .brand h1 {
+    font-size: 1.15rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1;
+  }
+  .brand p { font-size: 0.8rem; color: var(--muted-2); margin-top: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 0.78rem; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: 7px 14px;
+    background: var(--panel);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(61,220,151,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(61,220,151,.5)} 70%{box-shadow:0 0 0 7px rgba(61,220,151,0)} 100%{box-shadow:0 0 0 0 rgba(61,220,151,0)} }
+
+  main { padding: 18px 0 80px; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 40px 0 30px; max-width: 780px; }
+  .hero .eyebrow { font-size: 0.82rem; color: var(--blue); font-weight: 500; letter-spacing: 0.02em; margin-bottom: 18px; }
+  .hero h2 {
+    font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.12; letter-spacing: -0.02em; font-weight: 400;
+    color: var(--muted-2);
+  }
+  .hero h2 .grad { color: var(--accent); font-weight: 500; }
+  .hero h2 .w { color: var(--text); font-weight: 500; }
+  .hero .sub { margin-top: 18px; color: var(--muted); font-size: 1.02rem; max-width: 560px; line-height: 1.6; }
+
+  /* ---------- cards ---------- */
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+  }
+
+  /* ---------- upload ---------- */
+  .grid-upload { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px){ .grid-upload { grid-template-columns: 1fr; } }
+
+  .drop {
+    border: 1.5px dashed var(--border-strong); border-radius: 18px;
+    padding: 46px 28px; text-align: center; cursor: pointer;
+    background: var(--panel);
+    transition: border-color .35s var(--ease), background .35s var(--ease), transform .35s var(--ease);
+    position: relative; overflow: hidden;
+  }
+  .drop:hover { border-color: rgba(43,167,255,.5); background: var(--panel-2); }
+  .drop.drag { border-color: var(--blue); background: rgba(43,167,255,.08); transform: scale(1.005); }
+  .drop .ic {
+    width: 60px; height: 60px; border-radius: 16px; margin: 0 auto 18px;
+    display: grid; place-items: center;
+    background: rgba(43, 167, 255, 0.12);
+    border: 1px solid var(--border);
+  }
+  .drop .ic svg { width: 28px; height: 28px; color: var(--blue); }
+  .drop h3 { font-size: 1.12rem; font-weight: 500; }
+  .drop p { color: var(--muted); font-size: .92rem; margin-top: 8px; }
+  .drop .browse { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
+  .tag { font-size: .74rem; color: var(--muted-2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    font-family: inherit; font-size: .92rem; font-weight: 500; cursor: pointer;
+    border-radius: 11px; padding: 12px 20px; border: 1px solid transparent;
+    transition: transform .25s var(--ease), opacity .25s var(--ease), background .25s var(--ease);
+  }
+  .btn:active { transform: translateY(1px) scale(.99); }
+  .btn-primary { background: var(--accent); color: #0b0b12; }
+  .btn-primary:hover { opacity: .92; }
+  .btn-ghost { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+  .btn-ghost:hover { background: rgba(255,255,255,.09); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+  .side h4 { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-2); margin-bottom: 14px; padding: 0 4px; }
+  .jobs { display: flex; flex-direction: column; gap: 9px; }
+  .job {
+    display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: 13px;
+    border: 1px solid var(--border); background: var(--panel); cursor: pointer;
+    transition: background .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease);
+  }
+  .job:hover { background: var(--panel-2); border-color: var(--border-strong); transform: translateX(2px); }
+  .job .jname { font-size: .9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job .jmeta { font-size: .76rem; color: var(--muted-2); margin-top: 3px; }
+  .job .badge { margin-left: auto; flex-shrink: 0; }
+  .jobs-empty { color: var(--muted-2); font-size: .85rem; padding: 6px 4px; }
+
+  .badge { font-size: .72rem; font-weight: 500; padding: 4px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; text-transform: capitalize; }
+  .badge.completed { color: var(--green); border-color: rgba(61,220,151,.3); background: rgba(61,220,151,.1); }
+  .badge.processing, .badge.pending { color: var(--amber); border-color: rgba(255,181,71,.3); background: rgba(255,181,71,.1); }
+  .badge.failed { color: var(--red); border-color: rgba(255,92,92,.3); background: rgba(255,92,92,.1); }
+
+  .alert { margin-top: 16px; border-radius: 12px; padding: 13px 16px; font-size: .9rem; display: none; }
+  .alert.err { display: block; color: #ffd0d0; background: rgba(255,92,92,.1); border: 1px solid rgba(255,92,92,.3); }
+
+  /* ---------- processing ---------- */
+  .proc { max-width: 620px; margin: 40px auto; text-align: center; }
+  .ring { width: 96px; height: 96px; margin: 0 auto 28px; position: relative; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--border); }
+  .ring .spin { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 190; stroke-dashoffset: 130; animation: spin 1.1s linear infinite; transform-origin: 50% 50%; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .proc h3 { font-size: 1.4rem; font-weight: 500; letter-spacing: -.01em; }
+  .proc .fn { color: var(--muted); font-size: .92rem; margin-top: 8px; }
+  .steps { margin: 34px auto 0; max-width: 380px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+  .step { display: flex; align-items: center; gap: 13px; padding: 11px 14px; border-radius: 11px; transition: background .4s var(--ease); }
+  .step.active { background: var(--panel-2); }
+  .step .sdot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong); flex-shrink: 0; display: grid; place-items: center; transition: all .35s var(--ease); }
+  .step.active .sdot { border-color: var(--blue); }
+  .step.done .sdot { border-color: var(--green); background: var(--green); }
+  .step .sdot svg { width: 10px; height: 10px; color: #0b0b12; opacity: 0; transition: opacity .3s; }
+  .step.done .sdot svg { opacity: 1; }
+  .step span { font-size: .94rem; color: var(--muted); transition: color .35s var(--ease); }
+  .step.active span, .step.done span { color: var(--text); }
+
+  /* ---------- results ---------- */
+  .results-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin: 8px 0 26px; }
+  .results-head h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); font-weight: 400; letter-spacing: -.02em; color: var(--muted-2); }
+  .results-head h2 b { color: var(--text); font-weight: 500; }
+  .results-head .fn { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  @media (max-width: 980px){ .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px){ .stat-grid { grid-template-columns: 1fr; } }
+  .stat { padding: 22px 20px; border-radius: 16px; }
+  .stat .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-2); }
+  .stat .val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: clamp(1.6rem, 2.8vw, 2rem); font-weight: 500; letter-spacing: -.03em; margin-top: 12px; line-height: 1; }
+  .stat .hint { font-size: .78rem; color: var(--muted); margin-top: 9px; }
+  .risk-badge { display: inline-block; margin-top: 10px; font-size: 1.05rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .risk-low { color: var(--green); } .risk-medium { color: var(--amber); } .risk-high { color: var(--red); }
+
+  .panels { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-top: 18px; }
+  @media (max-width: 900px){ .panels { grid-template-columns: 1fr; } }
+  .panel { padding: 24px; border-radius: 16px; }
+  .panel h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-2); margin-bottom: 18px; display: flex; align-items: center; gap: 9px; }
+
+  .quote { font-size: 1.12rem; line-height: 1.6; color: rgba(255,255,255,.92); font-weight: 400; }
+  .quote .qm { font-family: Georgia, serif; font-size: 2.6rem; line-height: 0; color: #555; margin-right: 4px; vertical-align: -0.35em; }
+  .merch-list { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .merch { display: flex; align-items: center; gap: 12px; font-size: .92rem; }
+  .merch .rank { width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); display: grid; place-items: center; font-size: .76rem; color: var(--muted); flex-shrink: 0; }
+  .merch .mn { color: var(--text); }
+  .merch .ms { margin-left: auto; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  .bars { display: flex; flex-direction: column; gap: 15px; }
+  .bar-row .bl { display: flex; justify-content: space-between; font-size: .88rem; margin-bottom: 7px; }
+  .bar-row .bl .cat { color: var(--text); }
+  .bar-row .bl .amt { color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .bar-track { height: 8px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; border-radius: 6px; background: var(--blue); transition: width 1s var(--ease); }
+
+  .an-list { display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; }
+  .an { display: flex; align-items: center; gap: 14px; padding: 13px 15px; border-radius: 12px; border: 1px solid rgba(255,92,92,.18); background: rgba(255,92,92,.05); }
+  .an .am { font-weight: 500; }
+  .an .ar { font-size: .82rem; color: var(--muted); margin-top: 3px; }
+  .an .av { margin-left: auto; text-align: right; flex-shrink: 0; font-weight: 500; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .chip { font-size: .68rem; padding: 3px 8px; border-radius: 6px; border: 1px solid; white-space: nowrap; }
+  .chip.outlier { color: var(--red); border-color: rgba(255,92,92,.4); }
+  .chip.currency { color: var(--amber); border-color: rgba(255,181,71,.4); }
+
+  /* table */
+  .tbl-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tbl-tools { display: flex; gap: 9px; align-items: center; }
+  .search { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 13px; color: var(--text); font-family: inherit; font-size: .86rem; width: 190px; }
+  .search::placeholder { color: var(--muted-2); }
+  .search:focus { outline: none; border-color: rgba(43,167,255,.5); }
+  .toggle { font-size: .82rem; color: var(--muted); cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); padding: 8px 13px; border-radius: 10px; transition: all .25s var(--ease); }
+  .toggle.on { color: var(--text); border-color: rgba(255,181,71,.4); background: rgba(255,181,71,.08); }
+  .tbl-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; min-width: 720px; }
+  thead th { text-align: left; font-weight: 500; color: var(--muted-2); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; padding: 13px 16px; background: var(--panel-2); position: sticky; top: 0; }
+  tbody td { padding: 12px 16px; border-top: 1px solid var(--border); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tbody td .strong { color: var(--text); }
+  tbody tr.anom { background: rgba(255,92,92,.045); }
+  tbody tr.anom td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+  .cat-tag { display: inline-flex; align-items: center; gap: 6px; }
+  .ai { font-size: .62rem; background: rgba(202,69,255,.15); color: #e0a6ff; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(202,69,255,.3); }
+  .st { font-size: .72rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); }
+  .st.SUCCESS { color: var(--green); border-color: rgba(61,220,151,.3); }
+  .st.FAILED { color: var(--red); border-color: rgba(255,92,92,.3); }
+  .st.PENDING { color: var(--amber); border-color: rgba(255,181,71,.3); }
+  .tbl-foot { text-align: center; color: var(--muted-2); font-size: .8rem; padding: 14px; }
+
+  .section-gap { margin-top: 18px; }
+
+  /* preview */
+  .prev-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .prev-head h3 { font-size: 1rem; font-weight: 500; }
+  .prev-meta { color: var(--muted); font-size: .85rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .prev-issues { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .prev-issue { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border-radius: 11px; border: 1px solid var(--border); background: var(--panel); font-size: .9rem; }
+  .prev-issue .sev { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .prev-issue .sev.warning { background: var(--amber); }
+  .prev-issue .sev.info { background: var(--blue); }
+  .prev-issue .sev.error { background: var(--red); }
+  .prev-issue .msg { color: var(--text); }
+  .prev-issue .ex { color: var(--muted-2); font-family: var(--mono); font-size: .82rem; }
+  .prev-issue .cnt { margin-left: auto; flex-shrink: 0; font-family: var(--mono); color: var(--muted); font-size: .82rem; }
+  .prev-clean { color: var(--green); font-size: .92rem; display: flex; align-items: center; gap: 9px; padding: 8px 2px; }
+
+  /* chat */
+  .chat-thread { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; padding-right: 6px; margin-bottom: 16px; }
+  .chat-hint { color: var(--muted-2); font-size: .92rem; padding: 6px 2px; line-height: 1.5; }
+  .bubble { max-width: 86%; padding: 11px 15px; border-radius: 14px; font-size: .93rem; line-height: 1.55; word-wrap: break-word; }
+  .bubble.user { align-self: flex-end; background: var(--blue); color: #06121f; border-bottom-right-radius: 4px; }
+  .bubble.assistant { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 4px; }
+  .bubble.typing { display: flex; gap: 5px; align-items: center; }
+  .td { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: td 1s infinite; }
+  .td:nth-child(2){ animation-delay: .15s; } .td:nth-child(3){ animation-delay: .3s; }
+  @keyframes td { 0%,60%,100%{ opacity:.3; transform: translateY(0);} 30%{ opacity:1; transform: translateY(-3px);} }
+  .chat-suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .suggest-chip { font-family: inherit; font-size: .8rem; color: var(--muted); border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 13px; cursor: pointer; transition: all .2s var(--ease); }
+  .suggest-chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--panel-2); }
+  .chat-input { display: flex; gap: 10px; }
+  .chat-input input { flex: 1; min-width: 0; background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 12px 15px; color: var(--text); font-family: inherit; font-size: .92rem; }
+  .chat-input input::placeholder { color: var(--muted-2); }
+  .chat-input input:focus { outline: none; border-color: rgba(43,167,255,.5); }
+
+  /* reveal */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  [hidden] { display: none !important; }
+  .center { text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 13.5 9 8l4 4 7-7.5" stroke="#0b0b12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 4.5h5v5" stroke="#0b0b12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>Transaction Intelligence</h1>
+        <p>AI-powered CSV processing pipeline</p>
+      </div>
+    </div>
+    <span class="pill"><span class="dot"></span> API connected</span>
+  </header>
+
+  <main>
+    <!-- ======================= UPLOAD VIEW ======================= -->
+    <section id="view-upload">
+      <div class="hero reveal">
+        <div class="eyebrow">FROM MESSY CSV → STRUCTURED INSIGHT</div>
+        <h2><span class="w">Drop a transaction file.</span><br><span class="grad">Get clean, flagged, AI-classified results.</span></h2>
+        <p class="sub">Upload a raw CSV and the pipeline cleans the data, flags anomalies, classifies spending with an LLM, and writes a narrative summary — all asynchronously. No spreadsheets, no manual review.</p>
+      </div>
+
+      <div class="grid-upload section-gap">
+        <div>
+          <div id="drop" class="drop reveal">
+            <div class="ic">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Drop your CSV here</h3>
+            <p>or <span class="browse">browse to upload</span> — we'll handle the rest</p>
+            <div class="meta-row">
+              <span class="tag">.csv only</span>
+              <span class="tag">date · merchant · amount · currency · status</span>
+              <span class="tag">≤ 10 MB</span>
+            </div>
+          </div>
+          <input id="file" type="file" accept=".csv" hidden />
+          <div id="upload-alert" class="alert err"></div>
+          <div class="center" style="margin-top:18px">
+            <button id="sample-btn" class="btn btn-ghost">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              No file? Try the sample dataset
+            </button>
+          </div>
+        </div>
+
+        <div class="side reveal">
+          <h4>Recent jobs</h4>
+          <div id="jobs" class="jobs"><div class="jobs-empty">Loading…</div></div>
+        </div>
+      </div>
+
+      <div id="preview-wrap" class="section-gap" hidden>
+        <div class="panel card">
+          <div class="prev-head">
+            <div>
+              <h3>Preview · <span id="prev-name" class="mono"></span></h3>
+              <p id="prev-meta" class="prev-meta"></p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-ghost" id="prev-cancel">Choose a different file</button>
+              <button class="btn btn-primary" id="prev-confirm">
+                Confirm &amp; process
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="#0b0b12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="prev-issues" class="prev-issues"></div>
+          <div class="tbl-scroll">
+            <table><thead id="prev-thead"></thead><tbody id="prev-tbody"></tbody></table>
+          </div>
+          <div class="tbl-foot" id="prev-foot"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= PROCESSING VIEW ======================= -->
+    <section id="view-processing" hidden>
+      <div class="proc">
+        <div class="ring">
+          <svg viewBox="0 0 100 100">
+            <circle class="track" cx="50" cy="50" r="42" fill="none" stroke-width="6"/>
+            <circle class="spin" cx="50" cy="50" r="42" fill="none" stroke-width="6"/>
+          </svg>
+        </div>
+        <h3>Processing your transactions…</h3>
+        <p class="fn" id="proc-filename"></p>
+        <div class="steps" id="steps">
+          <div class="step" data-i="0"><span class="sdot"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5 5 9l4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Parsing CSV rows</span></div>
+          <div class="step" data-i="1"><span class="sdot"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5 5 9l4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Cleaning &amp; normalizing</span></div>
+          <div class="step" data-i="2"><span class="sdot"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5 5 9l4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Detecting anomalies</span></div>
+          <div class="step" data-i="3"><span class="sdot"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5 5 9l4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Classifying with AI</span></div>
+          <div class="step" data-i="4"><span class="sdot"><svg viewBox="0 0 12 12" fill="none"><path d="M2.5 6.5 5 9l4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Generating summary</span></div>
+        </div>
+        <div id="proc-alert" class="alert err" style="max-width:420px;margin:22px auto 0"></div>
+        <div id="proc-retry" hidden style="margin-top:20px"><button class="btn btn-ghost" onclick="reset()">← Back to upload</button></div>
+      </div>
+    </section>
+
+    <!-- ======================= RESULTS VIEW ======================= -->
+    <section id="view-results" hidden>
+      <div class="results-head">
+        <div>
+          <h2><b>Results</b> &nbsp;·&nbsp; your spending, decoded</h2>
+          <p class="fn" id="res-filename"></p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-ghost" id="download-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 18.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Download cleaned CSV
+          </button>
+          <button class="btn btn-primary" onclick="reset()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 5v14M5 12h14" stroke="#0b0b12" stroke-width="2" stroke-linecap="round"/></svg>
+            Process another file
+          </button>
+        </div>
+      </div>
+
+      <div class="stat-grid" id="stats"></div>
+
+      <div class="panels">
+        <div class="panel card" id="narrative-panel">
+          <h3>AI narrative summary</h3>
+          <div id="narrative" class="quote"></div>
+          <div class="merch-list" id="merchants"></div>
+        </div>
+        <div class="panel card">
+          <h3>Spend by category</h3>
+          <div class="bars" id="bars"></div>
+        </div>
+      </div>
+
+      <div class="panel card section-gap">
+        <h3>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l.8-5.5A8 8 0 1 1 21 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          Ask the AI about this data
+        </h3>
+        <div id="chat-thread" class="chat-thread">
+          <div class="chat-hint">Ask anything about these transactions — anomalies, spending patterns, accounts, or categories. The AI answers using only this job's analyzed data.</div>
+        </div>
+        <div class="chat-suggest" id="chat-suggest">
+          <button class="suggest-chip" type="button">Summarize the key anomalies</button>
+          <button class="suggest-chip" type="button">Which account looks riskiest?</button>
+          <button class="suggest-chip" type="button">How much was spent on Food?</button>
+          <button class="suggest-chip" type="button">What's the largest transaction and why was it flagged?</button>
+        </div>
+        <form id="chat-form" class="chat-input">
+          <input id="chat-q" type="text" autocomplete="off" placeholder="Ask a question about this data…" />
+          <button class="btn btn-primary" type="submit">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="#0b0b12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Send
+          </button>
+        </form>
+      </div>
+
+      <div class="panel card section-gap" id="anom-panel">
+        <h3><span style="color:var(--red)">●</span> Flagged anomalies</h3>
+        <div class="an-list" id="anoms"></div>
+      </div>
+
+      <div class="panel card section-gap">
+        <div class="tbl-head">
+          <h3 style="margin:0">All transactions</h3>
+          <div class="tbl-tools">
+            <input id="search" class="search" placeholder="Search merchant / id…" />
+            <span id="anom-toggle" class="toggle">Anomalies only</span>
+          </div>
+        </div>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>Date</th><th>Merchant</th><th>Amount</th><th>Status</th><th>Category</th><th>Account</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="tbl-foot" id="tbl-foot"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+  let currentJobId = null, lastStatus = null, lastResults = null;
+  let pollTimer = null, stepTimer = null, anomalyOnly = false;
+  let pendingFile = null;
+
+  const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
+  const usd = n => '$' + Math.round(Number(n)||0).toLocaleString('en-US');
+  const num = n => (Number(n)||0).toLocaleString('en-IN');
+  const fmtDate = s => { try { return new Date(s).toLocaleString('en-IN', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); } catch { return s; } };
+
+  /* ---------- view switching ---------- */
+  function show(view) {
+    ['upload','processing','results'].forEach(v => $('#view-'+v).hidden = (v !== view));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function revealAll(scope) {
+    $$('.reveal', scope).forEach((el, i) => setTimeout(() => el.classList.add('in'), 60 + i * 90));
+  }
+
+  /* ---------- upload ---------- */
+  const drop = $('#drop'), fileInput = $('#file');
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => handleFiles(e.target.files));
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+  $('#sample-btn').addEventListener('click', loadSample);
+
+  function uploadErr(msg) { const a = $('#upload-alert'); a.textContent = msg; a.classList.add('err'); }
+  function clearErr() { $('#upload-alert').textContent = ''; $('#upload-alert').classList.remove('err'); }
+
+  function handleFiles(files) {
+    if (!files || !files.length) return;
+    const file = files[0];
+    if (!file.name.toLowerCase().endsWith('.csv')) { uploadErr('Please choose a .csv file.'); return; }
+    previewFile(file);
+  }
+
+  async function loadSample() {
+    try {
+      const r = await fetch('/sample.csv');
+      if (!r.ok) throw new Error('Sample dataset is not available on the server.');
+      const blob = await r.blob();
+      previewFile(new File([blob], 'transactions.csv', { type: 'text/csv' }));
+    } catch (e) { uploadErr(e.message); }
+  }
+
+  /* ---------- preview (dry run before processing) ---------- */
+  async function previewFile(file) {
+    clearErr();
+    const fd = new FormData(); fd.append('file', file);
+    try {
+      const res = await fetch('/jobs/preview', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not read the file.');
+      pendingFile = file;
+      renderPreview(data);
+    } catch (e) { uploadErr(e.message); }
+  }
+
+  function renderPreview(d) {
+    $('#prev-name').textContent = pendingFile.name;
+    $('#prev-meta').textContent =
+      d.total_rows + ' rows · ' + d.columns.length + ' columns · showing first ' + d.preview_rows.length;
+
+    if (!d.issues.length) {
+      $('#prev-issues').innerHTML =
+        '<div class="prev-clean"><svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M4 12.5 9 17l11-11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> No data-quality issues detected — looks clean.</div>';
+    } else {
+      $('#prev-issues').innerHTML = d.issues.map(it => {
+        const ex = it.examples && it.examples.length
+          ? ' <span class="ex">e.g. ' + it.examples.map(esc).join(', ') + '</span>' : '';
+        return '<div class="prev-issue"><span class="sev ' + esc(it.severity) + '"></span>' +
+          '<span class="msg">' + esc(it.message) + ex + '</span>' +
+          '<span class="cnt">×' + it.count + '</span></div>';
+      }).join('');
+    }
+
+    $('#prev-thead').innerHTML = '<tr>' + d.columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>';
+    $('#prev-tbody').innerHTML = d.preview_rows.map(r =>
+      '<tr>' + d.columns.map(c => {
+        const v = r[c];
+        const mono = /amount|date|account|txn/.test(c) ? ' class="mono"' : '';
+        return '<td' + mono + '>' + (v ? esc(v) : '<span style="color:var(--muted-2)">—</span>') + '</td>';
+      }).join('') + '</tr>'
+    ).join('');
+    $('#prev-foot').textContent = 'Confirm to clean, flag and AI-process all ' + d.total_rows + ' rows.';
+
+    $('.grid-upload').style.display = 'none';
+    $('#preview-wrap').hidden = false;
+    $('#preview-wrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function closePreview() {
+    $('#preview-wrap').hidden = true;
+    $('.grid-upload').style.display = '';
+    pendingFile = null;
+    fileInput.value = '';
+  }
+
+  $('#prev-cancel').addEventListener('click', () => { closePreview(); clearErr(); });
+  $('#prev-confirm').addEventListener('click', () => {
+    if (!pendingFile) return;
+    const f = pendingFile;
+    $('#preview-wrap').hidden = true;
+    $('.grid-upload').style.display = '';
+    uploadFile(f);
+  });
+
+  async function uploadFile(file) {
+    clearErr();
+    const fd = new FormData(); fd.append('file', file);
+    try {
+      const res = await fetch('/jobs/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Upload failed.');
+      currentJobId = data.job_id;
+      startProcessing(file.name);
+    } catch (e) { uploadErr(e.message); }
+  }
+
+  /* ---------- processing ---------- */
+  function startProcessing(filename) {
+    $('#proc-filename').textContent = filename;
+    $('#proc-alert').classList.remove('err'); $('#proc-alert').textContent = '';
+    $('#proc-retry').hidden = true;
+    $$('#steps .step').forEach(s => s.classList.remove('active','done'));
+    show('processing');
+    let i = 0;
+    const steps = $$('#steps .step');
+    steps[0].classList.add('active');
+    stepTimer = setInterval(() => {
+      if (i < steps.length - 1) { steps[i].classList.remove('active'); steps[i].classList.add('done'); i++; steps[i].classList.add('active'); }
+    }, 520);
+    poll();
+  }
+
+  function finishSteps() {
+    clearInterval(stepTimer);
+    $$('#steps .step').forEach(s => { s.classList.remove('active'); s.classList.add('done'); });
+  }
+
+  function poll() {
+    pollTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/jobs/' + currentJobId + '/status');
+        const data = await res.json();
+        lastStatus = data;
+        if (data.status === 'completed') { finishSteps(); setTimeout(loadResults, 450); return; }
+        if (data.status === 'failed') {
+          clearInterval(stepTimer);
+          const a = $('#proc-alert'); a.classList.add('err'); a.textContent = 'Processing failed: ' + (data.error_message || 'unknown error');
+          $('#proc-retry').hidden = false; return;
+        }
+        poll();
+      } catch { poll(); }
+    }, 650);
+  }
+
+  /* ---------- results ---------- */
+  async function loadResults() {
+    const res = await fetch('/jobs/' + currentJobId + '/results');
+    lastResults = await res.json();
+    renderResults(lastResults, lastStatus);
+    loadHistory();
+  }
+
+  function loadResultsFor(jobId, status) {
+    currentJobId = jobId; lastStatus = status;
+    fetch('/jobs/' + jobId + '/results').then(r => r.json()).then(d => { lastResults = d; renderResults(d, status); });
+  }
+
+  function animateCount(node, target, fmt, duration=1100) {
+    const start = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    (function frame(now) {
+      const p = Math.min(1, (now - start) / duration);
+      node.textContent = fmt(target * ease(p));
+      if (p < 1) requestAnimationFrame(frame); else node.textContent = fmt(target);
+    })(performance.now());
+  }
+
+  function renderResults(r, status) {
+    const s = r.summary || {};
+    $('#res-filename').textContent = (status && status.filename ? status.filename : 'transactions.csv') + ' · processed ' + (status && status.completed_at ? fmtDate(status.completed_at) : 'just now');
+
+    // stats
+    const risk = (s.risk_level || 'medium').toLowerCase();
+    const rawCount = status && status.row_count_raw != null ? status.row_count_raw : r.transactions.length;
+    const cleanCount = status && status.row_count_clean != null ? status.row_count_clean : r.transactions.length;
+    const stats = [
+      { label: 'Total spend (INR)', kind: 'inr', val: s.total_spend_inr || 0, hint: 'across INR transactions' },
+      { label: 'Total spend (USD)', kind: 'usd', val: s.total_spend_usd || 0, hint: 'across USD transactions' },
+      { label: 'Anomalies flagged', kind: 'num', val: r.anomalies.length, hint: 'outliers + currency mismatches' },
+      { label: 'Risk level', kind: 'risk', val: risk, hint: 'AI-assessed' },
+      { label: 'Rows processed', kind: 'rows', val: cleanCount, hint: (rawCount - cleanCount) + ' duplicates removed' },
+    ];
+    $('#stats').innerHTML = stats.map(st => {
+      let body;
+      if (st.kind === 'risk') body = '<div class="risk-badge risk-' + risk + '">' + risk + '</div>';
+      else body = '<div class="val" data-k="' + st.kind + '" data-v="' + st.val + '">0</div>';
+      return '<div class="stat card reveal"><div class="label">' + st.label + '</div>' + body + '<div class="hint">' + st.hint + '</div></div>';
+    }).join('');
+    $$('#stats .val').forEach(node => {
+      const k = node.dataset.k, v = Number(node.dataset.v);
+      const fmt = k === 'inr' ? inr : k === 'usd' ? usd : (x => Math.round(x).toLocaleString('en-IN'));
+      animateCount(node, v, fmt);
+    });
+
+    // narrative + merchants
+    // Escape: the narrative is LLM-generated from attacker-influenceable CSV
+    // data, so it must never be injected as raw HTML.
+    $('#narrative').innerHTML = '<span class="qm">“</span>' + esc(s.narrative || 'No narrative available.').replace(/\n/g, '<br>');
+    const tm = s.top_merchants || [];
+    $('#merchants').innerHTML = tm.length ? '<div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted-2);margin-bottom:4px">Top merchants</div>' +
+      tm.map((m, i) => '<div class="merch"><span class="rank">' + (i+1) + '</span><span class="mn">' + esc(m.name) + '</span><span class="ms">' + inr(m.total_spend) + '</span></div>').join('') : '';
+
+    // category bars
+    const cats = (r.category_breakdown || []).slice().sort((a,b) => b.total_amount - a.total_amount);
+    const max = Math.max(1, ...cats.map(c => c.total_amount));
+    $('#bars').innerHTML = cats.map(c =>
+      '<div class="bar-row"><div class="bl"><span class="cat">' + esc(c.category) + ' <span style="color:var(--muted-2)">· ' + c.count + '</span></span><span class="amt">' + num(Math.round(c.total_amount)) + '</span></div><div class="bar-track"><div class="bar-fill" data-w="' + (c.total_amount / max * 100) + '"></div></div></div>'
+    ).join('');
+    setTimeout(() => $$('#bars .bar-fill').forEach(f => f.style.width = f.dataset.w + '%'), 120);
+
+    // anomalies
+    const an = r.anomalies || [];
+    $('#anom-panel').style.display = an.length ? '' : 'none';
+    $('#anoms').innerHTML = an.map(a => {
+      const isCur = /currency/i.test(a.anomaly_reason || '');
+      const chip = isCur ? '<span class="chip currency">currency</span>' : '<span class="chip outlier">outlier</span>';
+      const amt = a.currency === 'USD' ? '$' + num(a.amount) : '₹' + num(a.amount);
+      return '<div class="an">' + chip + '<div style="min-width:0"><div class="am">' + esc(a.merchant || '—') + ' <span class="mono" style="color:var(--muted-2);font-weight:400">' + esc(a.txn_id || '') + '</span></div><div class="ar">' + esc(a.anomaly_reason || '') + '</div></div><div class="av">' + amt + '</div></div>';
+    }).join('');
+
+    renderTable();
+    resetChat();
+    show('results');
+    revealAll($('#view-results'));
+  }
+
+  function renderTable() {
+    const q = $('#search').value.trim().toLowerCase();
+    const rows = (lastResults.transactions || []).filter(t => {
+      if (anomalyOnly && !t.is_anomaly) return false;
+      if (!q) return true;
+      return (t.merchant || '').toLowerCase().includes(q) || (t.txn_id || '').toLowerCase().includes(q);
+    });
+    $('#rows').innerHTML = rows.map(t => {
+      const cat = t.llm_category || t.category || 'Uncategorised';
+      const ai = t.llm_category ? '<span class="ai">AI</span>' : '';
+      const amt = t.currency === 'USD' ? '$' + num(t.amount) : '₹' + num(t.amount);
+      return '<tr class="' + (t.is_anomaly ? 'anom' : '') + '">' +
+        '<td class="mono">' + esc(t.date || '—') + '</td>' +
+        '<td><span class="strong">' + esc(t.merchant || '—') + '</span></td>' +
+        '<td class="strong mono">' + amt + '</td>' +
+        '<td><span class="st ' + (t.status || '') + '">' + esc(t.status || '—') + '</span></td>' +
+        '<td><span class="cat-tag">' + esc(cat) + ' ' + ai + '</span></td>' +
+        '<td class="mono">' + esc(t.account_id || '—') + '</td></tr>';
+    }).join('');
+    $('#tbl-foot').textContent = 'Showing ' + rows.length + ' of ' + (lastResults.transactions || []).length + ' transactions';
+  }
+
+  $('#search').addEventListener('input', renderTable);
+  $('#anom-toggle').addEventListener('click', () => {
+    anomalyOnly = !anomalyOnly;
+    $('#anom-toggle').classList.toggle('on', anomalyOnly);
+    renderTable();
+  });
+
+  /* ---------- download cleaned CSV ---------- */
+  $('#download-btn').addEventListener('click', () => {
+    if (!currentJobId) return;
+    const a = document.createElement('a');
+    a.href = '/jobs/' + currentJobId + '/download';
+    a.download = '';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  /* ---------- chat ---------- */
+  const CHAT_HINT = "Ask anything about these transactions — anomalies, spending patterns, accounts, or categories. The AI answers using only this job's analyzed data.";
+  let chatHistory = [];
+
+  function resetChat() {
+    chatHistory = [];
+    $('#chat-thread').innerHTML = '<div class="chat-hint">' + CHAT_HINT + '</div>';
+    $('#chat-suggest').style.display = 'flex';
+  }
+  function addBubble(role, html, isTyping) {
+    const hint = $('.chat-hint'); if (hint) hint.remove();
+    const div = document.createElement('div');
+    div.className = 'bubble ' + role + (isTyping ? ' typing' : '');
+    div.innerHTML = html;
+    const thread = $('#chat-thread');
+    thread.appendChild(div);
+    thread.scrollTop = thread.scrollHeight;
+    return div;
+  }
+  async function askChat(q) {
+    q = (q || '').trim();
+    if (!q || !currentJobId) return;
+    $('#chat-suggest').style.display = 'none';
+    addBubble('user', esc(q));
+    const priorHistory = chatHistory.slice();           // turns BEFORE this question
+    chatHistory.push({ role: 'user', content: q });
+    const typing = addBubble('assistant', '<span class="td"></span><span class="td"></span><span class="td"></span>', true);
+    try {
+      const res = await fetch('/jobs/' + currentJobId + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, history: priorHistory }),
+      });
+      const data = await res.json();
+      typing.remove();
+      if (!res.ok) throw new Error(data.detail || 'Chat failed.');
+      const ans = data.answer || '(no answer)';
+      addBubble('assistant', esc(ans).replace(/\n/g, '<br>'));
+      chatHistory.push({ role: 'assistant', content: ans });
+    } catch (e) {
+      typing.remove();
+      addBubble('assistant', '<span style="color:var(--red)">' + esc(e.message) + '</span>');
+    }
+  }
+  $('#chat-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const q = $('#chat-q').value.trim();
+    if (!q) return;
+    $('#chat-q').value = '';
+    askChat(q);
+  });
+  $$('.suggest-chip').forEach(c => c.addEventListener('click', () => askChat(c.textContent)));
+
+  /* ---------- history ---------- */
+  async function loadHistory() {
+    try {
+      const res = await fetch('/jobs');
+      const data = await res.json();
+      const box = $('#jobs');
+      if (!data.jobs || !data.jobs.length) { box.innerHTML = '<div class="jobs-empty">No jobs yet — upload a file to begin.</div>'; return; }
+      box.innerHTML = data.jobs.slice(0, 5).map(j =>
+        '<div class="job" data-id="' + j.job_id + '" data-status=\'' + JSON.stringify({filename:j.filename,row_count_raw:j.row_count_raw,row_count_clean:j.row_count_clean,status:j.status}).replace(/'/g,'&#39;') + '\'>' +
+          '<div style="min-width:0"><div class="jname">' + esc(j.filename) + '</div>' +
+          '<div class="jmeta">' + (j.row_count_clean != null ? j.row_count_clean + ' rows · ' : '') + fmtDate(j.created_at) + '</div></div>' +
+          '<span class="badge ' + j.status + '">' + j.status + '</span></div>'
+      ).join('');
+      $$('#jobs .job').forEach(el => el.addEventListener('click', () => {
+        const st = JSON.parse(el.dataset.status.replace(/&#39;/g, "'"));
+        if (st.status !== 'completed') { uploadErr('That job is "' + st.status + '" — only completed jobs have results.'); return; }
+        loadResultsFor(el.dataset.id, st);
+      }));
+    } catch { $('#jobs').innerHTML = '<div class="jobs-empty">Could not load history.</div>'; }
+  }
+
+  /* ---------- misc ---------- */
+  function reset() {
+    clearTimeout(pollTimer); clearInterval(stepTimer);
+    currentJobId = null; lastResults = null; anomalyOnly = false;
+    $('#anom-toggle').classList.remove('on'); $('#search').value = ''; clearErr();
+    closePreview();
+    show('upload'); loadHistory();
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  // init
+  revealAll(document);
+  loadHistory();
+</script>
+</body>
+</html>
