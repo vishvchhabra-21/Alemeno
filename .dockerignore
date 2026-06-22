@@ -1,0 +1,19 @@
+# Keep the build context small and secrets out of the image.
+.git
+.gitignore
+.env
+.env.example
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+tests/
+*.md
+Backend_DevOps_Assignment.pdf
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
