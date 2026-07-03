@@ -206,6 +206,7 @@ pytest
 Covers date/amount normalization, deduplication, the per-currency outlier and
 USD-on-domestic anomaly rules, LLM JSON extraction, and graceful LLM-failure handling.
 
+
 ---
 
 ## Bottlenecks & scaling to 100×
@@ -232,6 +233,7 @@ USD-on-domestic anomaly rules, LLM JSON extraction, and graceful LLM-failure han
    `/results` call. Cheap now, wasteful at scale. → *Materialize it into `JobSummary` at
    write time.*
 
+
 **The next iteration (enterprise production):**
 - Object storage for uploads; presigned URLs so clients upload directly.
 - Horizontally scaled, stateless API replicas behind a load balancer; autoscaled worker
@@ -251,6 +253,7 @@ USD-on-domestic anomaly rules, LLM JSON extraction, and graceful LLM-failure han
 - **Graceful LLM degradation** — retries with backoff, then `llm_failed` + deterministic
   fallback narrative; the job still completes.
 - **Connection-pool tuning** + `pool_pre_ping` on both engines.
+
 
 ---
 
